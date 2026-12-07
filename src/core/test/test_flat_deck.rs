@@ -109,6 +109,48 @@ fn test_indexing() {
 }
 
 #[test]
+#[should_panic]
+fn test_index_usize_out_of_bounds() {
+    let cards = sample_cards(3);
+    let deck = FlatDeck::from(cards);
+    let _ = deck[3];
+}
+
+#[test]
+#[should_panic]
+fn test_index_range_out_of_bounds() {
+    let cards = sample_cards(3);
+    let deck = FlatDeck::from(cards);
+    let _ = &deck[1..4];
+}
+
+#[test]
+#[should_panic]
+fn test_index_range_inverted() {
+    let cards = sample_cards(3);
+    let deck = FlatDeck::from(cards);
+    let start = 2;
+    let end = 1;
+    let _ = &deck[start..end];
+}
+
+#[test]
+#[should_panic]
+fn test_index_range_to_out_of_bounds() {
+    let cards = sample_cards(3);
+    let deck = FlatDeck::from(cards);
+    let _ = &deck[..4];
+}
+
+#[test]
+#[should_panic]
+fn test_index_range_from_out_of_bounds() {
+    let cards = sample_cards(3);
+    let deck = FlatDeck::from(cards);
+    let _ = &deck[4..];
+}
+
+#[test]
 fn test_order_sensitive_equality() {
     let cards = sample_cards(2);
     let deck_a = FlatDeck::from(vec![cards[0], cards[1]]);
