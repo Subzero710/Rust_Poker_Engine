@@ -291,3 +291,36 @@ fn test_equality_and_hash_independent_of_insertion_order() {
     assert_eq!(hand1, hand2);
     assert_eq!(hash_value(&hand1), hash_value(&hand2));
 }
+
+#[test]
+fn test_can_hold_all_cards_from_default_bitset() {
+    let all_cards: Vec<Card> = CardBitSet::default().into_iter().collect();
+    let expected_count = all_cards.len();
+
+    let mut hand_from_insert = Hand::new();
+    for &card in &all_cards {
+        assert!(hand_from_insert.insert(card));
+    }
+
+    assert_eq!(hand_from_insert.count(), expected_count);
+    assert!(!hand_from_insert.is_empty());
+    for &card in &all_cards {
+        assert!(hand_from_insert.contains(&card));
+    }
+
+    let hand_from_vec = Hand::new_with_cards(all_cards);
+    assert_eq!(hand_from_vec.count(), expected_count);
+    assert_eq!(hand_from_vec, hand_from_insert);
+}
+
+#[test]
+fn test_inequality_for_different_cards_with_same_count() {
+    let hand1 = Hand::new_with_cards(vec![ace_of_spades(), king_of_hearts()]);
+    let hand2 = Hand::new_with_cards(vec![ace_of_spades(), two_of_clubs()]);
+    let hand3 = Hand::new_with_cards(vec![two_of_clubs(), queen_of_diamonds()]);
+
+    assert_eq!(hand1.count(), hand2.count());
+    assert_eq!(hand1.count(), hand3.count());
+    assert_ne!(hand1, hand2);
+    assert_ne!(hand1, hand3);
+}
