@@ -1,11 +1,17 @@
-use crate::core::card_bit_set::{SUITS, TOTAL_CARDS, VALUES};
-use crate::core::{Card, CardBitSet, Suit, Value};
+use std::collections::HashSet;
+
+use rand::SeedableRng;
+use rand::rngs::StdRng;
+
+use crate::core::card_bit_set::{CARD_MASK, TOTAL_CARDS, pdep};
+use crate::core::{Card, CardBitSet, FlatDeck, Suit, Value};
 
 #[test]
 fn test_empty_set() {
     let set = CardBitSet::new();
     assert!(set.is_empty());
     assert_eq!(set.count(), 0);
+    assert_eq!(set.to_u64(), 0);
 }
 
 #[test]
@@ -13,13 +19,14 @@ fn test_default_full_set() {
     let set = CardBitSet::default();
     assert!(!set.is_empty());
     assert_eq!(set.count(), TOTAL_CARDS);
+    assert_eq!(set.to_u64(), CARD_MASK);
 }
 
 #[test]
 fn test_all_cards_representable() {
     let mut set = CardBitSet::new();
-    for suit in SUITS {
-        for value in VALUES {
+    for suit in Suit::suits() {
+        for value in Value::values() {
             let card = Card::new(value, suit);
             assert!(!set.contains(card));
             set.insert(card);
@@ -176,4 +183,115 @@ fn test_complement() {
     let comp = !partial;
     assert_eq!(comp.count(), TOTAL_CARDS - 1);
     assert!(!comp.contains(card));
+}
+
+#[test]
+fn test_raw_u64_roundtrip_and_pdep() {
+    let mut set = CardBitSet::new();
+    let ace_spades = Card::new(Value::Ace, Suit::Spade);
+    let king_hearts = Card::new(Value::King, Suit::Heart);
+    set.insert(ace_spades);
+    set.insert(king_hearts);
+
+    let raw = set.to_u64();
+    let restored = CardBitSet::from_u64(raw);
+    assert_eq!(restored, set);
+
+    let with_high_bits = CardBitSet::from_u64(u64::MAX);
+    assert_eq!(with_high_bits.count(), TOTAL_CARDS);
+    assert_eq!(with_high_bits.to_u64(), CARD_MASK);
+
+    assert_eq!(pdep(0b101, 0b1010_1010), 0b0010_0010);
+    assert_eq!(pdep(0b000, 0b1111_1111), 0);
+    assert_eq!(pdep(0b111, 0b0001_0101), 0b0001_0101);
+}
+
+#[test]
+fn test_card_bitwise_ops_and_debug() {
+    let empty = CardBitSet::new();
+    assert_eq!(format!("{empty:?}"), "{}");
+
+    let c1 = Card::new(Value::Ace, Suit::Spade);
+    let c2 = Card::new(Value::King, Suit::Heart);
+
+    let single = empty | c1;
+    assert_eq!(format!("{single:?}"), "{Card(As)}");
+
+    let mut s = CardBitSet::new();
+    s |= c1;
+    s |= c2;
+    assert_eq!(s.count(), 2);
+
+    let s_xor = s ^ c1;
+    assert_eq!(s_xor.count(), 1);
+    assert!(!s_xor.contains(c1));
+    assert!(s_xor.contains(c2));
+
+    let mut s_xor_assign = s;
+    s_xor_assign ^= c2;
+    assert_eq!(s_xor_assign.count(), 1);
+    assert!(s_xor_assign.contains(c1));
+    assert!(!s_xor_assign.contains(c2));
+}
+
+#[test]
+fn test_sample_one() {
+    let mut rng = StdRng::seed_from_u64(42);
+
+    let empty = CardBitSet::new();
+    assert_eq!(empty.sample_one(&mut rng), None);
+
+    let only = Card::new(Value::Queen, Suit::Diamond);
+    let single = CardBitSet::new() | only;
+    for _ in 0..10 {
+        assert_eq!(single.sample_one(&mut rng), Some(only));
+    }
+    assert_eq!(single.count(), 1);
+
+    let c1 = Card::new(Value::Two, Suit::Spade);
+    let c2 = Card::new(Value::Seven, Suit::Club);
+    let c3 = Card::new(Value::Ace, Suit::Diamond);
+    let subset = CardBitSet::new() | c1 | c2 | c3;
+    let snapshot = subset;
+
+    let mut sampled = HashSet::new();
+    for _ in 0..200 {
+        let card = subset.sample_one(&mut rng).unwrap();
+        assert!(subset.contains(card));
+        sampled.insert(card);
+    }
+    assert_eq!(subset, snapshot);
+    assert_eq!(sampled.len(), 3);
+}
+
+#[test]
+fn test_flat_deck_conversions() {
+    let c1 = Card::new(Value::Ace, Suit::Spade);
+    let c2 = Card::new(Value::King, Suit::Heart);
+    let flat = FlatDeck::from(vec![c1, c2, c1]);
+
+    let from_ref = CardBitSet::from(&flat);
+    assert_eq!(from_ref.count(), 2);
+    assert!(from_ref.contains(c1));
+    assert!(from_ref.contains(c2));
+
+    let from_owned = CardBitSet::from(flat);
+    assert_eq!(from_owned, from_ref);
+
+    let back_to_flat = FlatDeck::from(from_owned);
+    assert_eq!(back_to_flat.len(), 2);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_card_bit_set_serde() {
+    let set = CardBitSet::new()
+        | Card::new(Value::Ace, Suit::Spade)
+        | Card::new(Value::King, Suit::Heart);
+    let json = serde_json::to_string(&set).unwrap();
+    let parsed: Vec<String> = serde_json::from_str(&json).unwrap();
+    assert_eq!(parsed.len(), 2);
+
+    let deserialized: CardBitSet = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized, set);
 }

@@ -1,5 +1,8 @@
 use std::collections::HashSet;
 
+use rand::SeedableRng;
+use rand::rngs::StdRng;
+
 use crate::core::{Card, CardBitSet, Deck, FlatDeck};
 
 fn sample_cards(n: usize) -> Vec<Card> {
@@ -170,16 +173,24 @@ fn test_from_empty_deck() {
 }
 
 #[test]
-fn test_from_non_empty_deck_preserves_exact_card_set() {
+fn test_from_non_empty_deck_is_sorted_and_preserves_cards() {
     let cards = sample_cards(5);
-    let mut source = Deck::new();
+    let mut source1 = Deck::new();
+    let mut source2 = Deck::new();
     for &card in &cards {
-        source.insert(card);
+        source1.insert(card);
+    }
+    for &card in cards.iter().rev() {
+        source2.insert(card);
     }
 
-    let mut flat = FlatDeck::from(source);
-    assert_eq!(flat.len(), cards.len());
+    let flat1 = FlatDeck::from(source1);
+    let flat2 = FlatDeck::from(source2);
+    assert_eq!(flat1, flat2);
+    assert_eq!(flat1.len(), cards.len());
+    assert!(flat1[..].windows(2).all(|w| w[0] < w[1]));
 
+    let mut flat = flat1;
     let expected: HashSet<Card> = cards.into_iter().collect();
     let mut actual = HashSet::new();
     while let Some(card) = flat.deal() {
@@ -194,6 +205,7 @@ fn test_from_full_standard_deck() {
     let source = Deck::default();
     let mut flat = FlatDeck::from(source);
     assert_eq!(flat.len(), 52);
+    assert!(flat[..].windows(2).all(|w| w[0] < w[1]));
 
     let mut actual = HashSet::new();
     while let Some(card) = flat.deal() {
@@ -202,4 +214,60 @@ fn test_from_full_standard_deck() {
 
     let expected: HashSet<Card> = CardBitSet::default().into_iter().collect();
     assert_eq!(actual, expected);
+}
+
+#[test]
+fn test_default_flat_deck_contains_all_52_unique_cards() {
+    let deck = FlatDeck::default();
+    assert_eq!(deck.len(), 52);
+
+    let unique: HashSet<Card> = deck[..].iter().copied().collect();
+    assert_eq!(unique.len(), 52);
+}
+
+#[test]
+fn test_shuffle_determinism_and_preservation() {
+    let initial = FlatDeck::from(sample_cards(20));
+    let mut deck_a = initial.clone();
+    let mut deck_b = initial.clone();
+
+    let mut rng_a = StdRng::seed_from_u64(999);
+    let mut rng_b = StdRng::seed_from_u64(999);
+
+    deck_a.shuffle(&mut rng_a);
+    deck_b.shuffle(&mut rng_b);
+
+    assert_eq!(deck_a, deck_b);
+
+    let set_before: HashSet<Card> = initial[..].iter().copied().collect();
+    let set_after: HashSet<Card> = deck_a[..].iter().copied().collect();
+    assert_eq!(set_before, set_after);
+}
+
+#[test]
+fn test_sample_without_replacement_and_non_mutating() {
+    let deck = FlatDeck::from(sample_cards(10));
+    let snapshot = deck.clone();
+
+    let empty_sample = deck.sample(0);
+    assert!(empty_sample.is_empty());
+
+    let sampled = deck.sample(4);
+    assert_eq!(deck, snapshot);
+    assert_eq!(sampled.len(), 4);
+
+    let unique: HashSet<Card> = sampled.iter().copied().collect();
+    assert_eq!(unique.len(), 4);
+    for card in sampled {
+        assert!(deck[..].contains(&card));
+    }
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_flat_deck_serde() {
+    let deck = FlatDeck::from(sample_cards(5));
+    let json = serde_json::to_string(&deck).unwrap();
+    let deserialized: FlatDeck = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized, deck);
 }

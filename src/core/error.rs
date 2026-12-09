@@ -1,20 +1,35 @@
-use std::fmt;
+use thiserror::Error;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum CardParseError {
-    InvalidLength,
-    InvalidValue,
-    InvalidSuit,
+use super::Card;
+
+#[derive(Debug, Error, Clone, PartialEq, Eq)]
+pub enum RSPokerError {
+    #[error("Unexpected value character")]
+    UnexpectedValueChar,
+    #[error("Unexpected suit character")]
+    UnexpectedSuitChar,
+    #[error("Too few characters to parse card")]
+    TooFewChars,
+    #[error("Holdem hands must have two cards")]
+    HoldemHandSize,
+    #[error("Duplicate card in hand: {0}")]
+    DuplicateCardInHand(Card),
+    #[error("Unparsed characters remaining")]
+    UnparsedCharsRemaining,
+    #[error("Offsuit modifier with matching suit")]
+    OffSuitWithMatchingSuit,
+    #[error("Suited modifier with no matching suit")]
+    SuitedWithNoMatchingSuit,
+    #[error("Invalid plus modifier")]
+    InvalidPlusModifier,
+    #[error("Invalid gap")]
+    InvalidGap,
+    #[error("Invalid suited pairs")]
+    InvalidSuitedPairs,
+    #[error("Invalid preflop notation: {0}")]
+    InvalidPreflopNotation(String),
+    #[error("Invalid strategy frequencies: {0}")]
+    InvalidStrategyFrequencies(String),
+    #[error("Invalid preflop hand size: {0}")]
+    InvalidPreflopHandSize(usize),
 }
-
-impl fmt::Display for CardParseError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::InvalidLength => write!(f, "invalid card notation length"),
-            Self::InvalidValue => write!(f, "invalid card value character"),
-            Self::InvalidSuit => write!(f, "invalid card suit character"),
-        }
-    }
-}
-
-impl std::error::Error for CardParseError {}

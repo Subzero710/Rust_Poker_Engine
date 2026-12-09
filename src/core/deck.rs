@@ -1,7 +1,11 @@
+use rand::Rng;
+
 use super::{Card, CardBitSet, CardBitSetIter};
 
 /// A unique collection of playing cards backed by `CardBitSet`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Deck(CardBitSet);
 
 impl Deck {
@@ -47,10 +51,23 @@ impl Deck {
         self.0.count()
     }
 
+    /// Returns the number of cards currently contained in the deck.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.0.count()
+    }
+
     /// Reports whether the deck contains no cards.
     #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
+    }
+
+    /// Randomly draws and removes a card from the deck.
+    pub fn deal<R: Rng>(&mut self, rng: &mut R) -> Option<Card> {
+        let card = self.0.sample_one(rng)?;
+        self.0.remove(card);
+        Some(card)
     }
 
     /// Returns an iterator over the cards currently present in the deck.

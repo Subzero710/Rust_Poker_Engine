@@ -1,10 +1,12 @@
-use super::super::{Card, CardParseError, Suit, Value};
 use std::collections::HashSet;
+
+use super::super::{Card, RSPokerError, Suit, Value};
 
 #[test]
 fn test_suit_variants() {
     let suits = [Suit::Spade, Suit::Club, Suit::Heart, Suit::Diamond];
     assert_eq!(suits.len(), 4);
+    assert_eq!(Suit::suits(), suits);
     assert_eq!(Suit::Spade, Suit::Spade);
     assert_ne!(Suit::Spade, Suit::Heart);
 }
@@ -27,6 +29,7 @@ fn test_value_variants() {
         Value::Ace,
     ];
     assert_eq!(values.len(), 13);
+    assert_eq!(Value::values(), values);
     assert_eq!(Value::Ace, Value::Ace);
     assert_ne!(Value::Two, Value::Ace);
 }
@@ -60,6 +63,93 @@ fn test_hashing_support() {
 }
 
 #[test]
+fn test_value_numeric_conversions() {
+    for (idx, &val) in Value::values().iter().enumerate() {
+        let raw = idx as u8;
+        assert_eq!(Value::from_u8(raw), Some(val));
+        assert_eq!(Value::from(raw), val);
+        assert_eq!(u8::from(val), raw);
+    }
+
+    for invalid in [13u8, 14, 52, u8::MAX] {
+        assert_eq!(Value::from_u8(invalid), None);
+    }
+}
+
+#[test]
+#[should_panic]
+fn test_value_from_invalid_u8_panics() {
+    let _ = Value::from(13u8);
+}
+
+#[test]
+fn test_suit_numeric_conversions() {
+    for (idx, &suit) in Suit::suits().iter().enumerate() {
+        let raw = idx as u8;
+        assert_eq!(Suit::from_u8(raw), Some(suit));
+        assert_eq!(Suit::from(raw), suit);
+        assert_eq!(u8::from(suit), raw);
+    }
+
+    for invalid in [4u8, 5, 52, u8::MAX] {
+        assert_eq!(Suit::from_u8(invalid), None);
+    }
+}
+
+#[test]
+#[should_panic]
+fn test_suit_from_invalid_u8_panics() {
+    let _ = Suit::from(4u8);
+}
+
+#[test]
+fn test_card_numeric_conversions_and_ordering() {
+    let num_values = Value::values().len() as u8;
+    let mut seen_indices = HashSet::new();
+
+    for (suit_idx, &suit) in Suit::suits().iter().enumerate() {
+        for (val_idx, &value) in Value::values().iter().enumerate() {
+            let expected_idx = (suit_idx as u8) * num_values + (val_idx as u8);
+            let card = Card::new(value, suit);
+            let actual_idx = u8::from(card);
+
+            assert_eq!(actual_idx, expected_idx);
+            assert_eq!(Card::from(actual_idx), card);
+            assert!(seen_indices.insert(actual_idx));
+        }
+    }
+
+    assert_eq!(seen_indices.len(), 52);
+
+    assert!(Suit::Spade < Suit::Club);
+    assert!(Suit::Club < Suit::Heart);
+    assert!(Suit::Heart < Suit::Diamond);
+
+    assert!(Value::Two < Value::Three);
+    assert!(Value::King < Value::Ace);
+
+    assert!(Card::new(Value::Two, Suit::Diamond) < Card::new(Value::Three, Suit::Spade));
+    assert!(Card::new(Value::Ace, Suit::Spade) < Card::new(Value::Ace, Suit::Club));
+    assert!(Card::new(Value::Ace, Suit::Club) < Card::new(Value::Ace, Suit::Heart));
+    assert!(Card::new(Value::Ace, Suit::Heart) < Card::new(Value::Ace, Suit::Diamond));
+}
+
+#[test]
+#[should_panic]
+fn test_card_from_invalid_u8_panics() {
+    let _ = Card::from(52u8);
+}
+
+#[test]
+fn test_value_gap() {
+    assert_eq!(Value::Ace.gap(Value::King), 1);
+    assert_eq!(Value::King.gap(Value::Ace), 1);
+    assert_eq!(Value::Two.gap(Value::Ace), 12);
+    assert_eq!(Value::Ace.gap(Value::Two), 12);
+    assert_eq!(Value::Queen.gap(Value::Queen), 0);
+}
+
+#[test]
 fn test_value_char_conversions() {
     let mappings = [
         (Value::Two, '2'),
@@ -78,21 +168,23 @@ fn test_value_char_conversions() {
     ];
 
     for (val, ch) in mappings {
+        assert_eq!(val.to_char(), ch);
         assert_eq!(char::from(val), ch);
+        assert_eq!(Value::from_char(ch), Some(val));
         assert_eq!(Value::try_from(ch), Ok(val));
     }
 
-    // Case insensitivity
+    assert_eq!(Value::from_char('t'), Some(Value::Ten));
     assert_eq!(Value::try_from('t'), Ok(Value::Ten));
     assert_eq!(Value::try_from('j'), Ok(Value::Jack));
     assert_eq!(Value::try_from('q'), Ok(Value::Queen));
     assert_eq!(Value::try_from('k'), Ok(Value::King));
     assert_eq!(Value::try_from('a'), Ok(Value::Ace));
 
-    // Invalid chars
-    assert_eq!(Value::try_from('1'), Err(CardParseError::InvalidValue));
-    assert_eq!(Value::try_from('x'), Err(CardParseError::InvalidValue));
-    assert_eq!(Value::try_from('Z'), Err(CardParseError::InvalidValue));
+    assert_eq!(Value::from_char('1'), None);
+    assert_eq!(Value::try_from('1'), Err(RSPokerError::UnexpectedValueChar));
+    assert_eq!(Value::try_from('x'), Err(RSPokerError::UnexpectedValueChar));
+    assert_eq!(Value::try_from('Z'), Err(RSPokerError::UnexpectedValueChar));
 }
 
 #[test]
@@ -105,74 +197,103 @@ fn test_suit_char_conversions() {
     ];
 
     for (suit, ch) in mappings {
+        assert_eq!(suit.to_char(), ch);
         assert_eq!(char::from(suit), ch);
+        assert_eq!(Suit::from_char(ch), Some(suit));
         assert_eq!(Suit::try_from(ch), Ok(suit));
     }
 
-    // Case insensitivity
+    assert_eq!(Suit::from_char('S'), Some(Suit::Spade));
     assert_eq!(Suit::try_from('S'), Ok(Suit::Spade));
     assert_eq!(Suit::try_from('C'), Ok(Suit::Club));
     assert_eq!(Suit::try_from('H'), Ok(Suit::Heart));
     assert_eq!(Suit::try_from('D'), Ok(Suit::Diamond));
 
-    // Invalid chars
-    assert_eq!(Suit::try_from('x'), Err(CardParseError::InvalidSuit));
-    assert_eq!(Suit::try_from('1'), Err(CardParseError::InvalidSuit));
+    assert_eq!(Suit::from_char('x'), None);
+    assert_eq!(Suit::try_from('x'), Err(RSPokerError::UnexpectedSuitChar));
+    assert_eq!(Suit::try_from('1'), Err(RSPokerError::UnexpectedSuitChar));
 }
 
 #[test]
 fn test_card_parsing_length_errors() {
-    assert_eq!(Card::try_from(""), Err(CardParseError::InvalidLength));
-    assert_eq!(Card::try_from("A"), Err(CardParseError::InvalidLength));
-    assert_eq!(Card::try_from("Asx"), Err(CardParseError::InvalidLength));
+    assert_eq!(Card::try_from(""), Err(RSPokerError::TooFewChars));
+    assert_eq!(Card::try_from("A"), Err(RSPokerError::TooFewChars));
+    assert_eq!(
+        Card::try_from("Asx"),
+        Err(RSPokerError::UnparsedCharsRemaining)
+    );
 }
 
 #[test]
 fn test_card_parsing_value_and_suit_errors() {
-    assert_eq!(Card::try_from("Xs"), Err(CardParseError::InvalidValue));
-    assert_eq!(Card::try_from("Ax"), Err(CardParseError::InvalidSuit));
+    assert_eq!(Card::try_from("Xs"), Err(RSPokerError::UnexpectedValueChar));
+    assert_eq!(Card::try_from("Ax"), Err(RSPokerError::UnexpectedSuitChar));
 }
 
 #[test]
 fn test_card_formatting_and_roundtrip() {
-    let values = [
-        Value::Two,
-        Value::Three,
-        Value::Four,
-        Value::Five,
-        Value::Six,
-        Value::Seven,
-        Value::Eight,
-        Value::Nine,
-        Value::Ten,
-        Value::Jack,
-        Value::Queen,
-        Value::King,
-        Value::Ace,
-    ];
-    let suits = [Suit::Spade, Suit::Club, Suit::Heart, Suit::Diamond];
-
-    for val in values {
-        for suit in suits {
+    for val in Value::values() {
+        for suit in Suit::suits() {
             let card = Card::new(val, suit);
             let formatted = card.to_string();
             assert_eq!(formatted.chars().count(), 2);
+            assert_eq!(format!("{card:?}"), format!("Card({formatted})"));
             let parsed = Card::try_from(formatted.as_str()).unwrap();
             assert_eq!(card, parsed);
         }
     }
 
-    // Explicit canonical formatting check
     assert_eq!(Card::new(Value::Ace, Suit::Spade).to_string(), "As");
     assert_eq!(Card::new(Value::King, Suit::Heart).to_string(), "Kh");
     assert_eq!(Card::new(Value::Ten, Suit::Club).to_string(), "Tc");
     assert_eq!(Card::new(Value::Two, Suit::Diamond).to_string(), "2d");
 
-    // Case insensitivity during string parsing
+    assert_eq!(
+        format!("{:?}", Card::new(Value::Ace, Suit::Spade)),
+        "Card(As)"
+    );
+    assert_eq!(
+        format!("{:?}", Card::new(Value::King, Suit::Heart)),
+        "Card(Kh)"
+    );
+    assert_eq!(
+        format!("{:?}", Card::new(Value::Two, Suit::Club)),
+        "Card(2c)"
+    );
+
     assert_eq!(Card::try_from("as"), Ok(Card::new(Value::Ace, Suit::Spade)));
     assert_eq!(
         Card::try_from("KH"),
         Ok(Card::new(Value::King, Suit::Heart))
     );
     assert_eq!(Card::try_from("tC"), Ok(Card::new(Value::Ten, Suit::Club)));
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_card_value_suit_serde() {
+    let val = Value::Ace;
+    let val_json = serde_json::to_string(&val).unwrap();
+    assert_eq!(val_json, "\"Ace\"");
+    assert_eq!(serde_json::from_str::<Value>(&val_json).unwrap(), val);
+
+    let suit = Suit::Heart;
+    let suit_json = serde_json::to_string(&suit).unwrap();
+    assert_eq!(suit_json, "\"Heart\"");
+    assert_eq!(serde_json::from_str::<Suit>(&suit_json).unwrap(), suit);
+
+    let card = Card::new(Value::Ace, Suit::Spade);
+    let card_json = serde_json::to_string(&card).unwrap();
+    assert_eq!(card_json, "\"As\"");
+    assert_eq!(serde_json::from_str::<Card>(&card_json).unwrap(), card);
+}
+
+#[cfg(feature = "arbitrary")]
+#[test]
+fn test_value_arbitrary() {
+    use arbitrary::{Arbitrary, Unstructured};
+    let data = [0u8, 1, 2, 12, 255];
+    let mut unstructured = Unstructured::new(&data);
+    let val = Value::arbitrary(&mut unstructured).unwrap();
+    assert!(Value::values().contains(&val));
 }

@@ -1,9 +1,12 @@
 use std::ops::{BitAnd, BitAndAssign};
 
-use super::{Card, CardBitSet, CardBitSetIter};
+use super::error::RSPokerError;
+use super::{Card, CardBitSet, CardBitSetIter, Suit, Value};
 
 /// A unique collection of playing cards backed by [`CardBitSet`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(transparent))]
 pub struct Hand(CardBitSet);
 
 impl Hand {
@@ -17,6 +20,25 @@ impl Hand {
     #[must_use]
     pub fn new_with_cards(cards: Vec<Card>) -> Self {
         Self(cards.into_iter().collect())
+    }
+
+    /// Parses consecutive two-character card notations into a unique-card hand.
+    pub fn new_from_str(s: &str) -> Result<Self, RSPokerError> {
+        let mut hand = Self::new();
+        let mut chars = s.chars();
+
+        while let Some(v_char) = chars.next() {
+            let value = Value::try_from(v_char)?;
+            let s_char = chars.next().ok_or(RSPokerError::TooFewChars)?;
+            let suit = Suit::try_from(s_char)?;
+            let card = Card::new(value, suit);
+
+            if !hand.insert(card) {
+                return Err(RSPokerError::DuplicateCardInHand(card));
+            }
+        }
+
+        Ok(hand)
     }
 
     /// Reports whether `card` is currently present in the hand.
