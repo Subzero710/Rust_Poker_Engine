@@ -66,14 +66,16 @@ fn test_hashing_support() {
 fn test_value_numeric_conversions() {
     for (idx, &val) in Value::values().iter().enumerate() {
         let raw = idx as u8;
-        assert_eq!(Value::from_u8(raw), Some(val));
+        assert_eq!(Value::from_u8(raw), val);
         assert_eq!(Value::from(raw), val);
         assert_eq!(u8::from(val), raw);
     }
+}
 
-    for invalid in [13u8, 14, 52, u8::MAX] {
-        assert_eq!(Value::from_u8(invalid), None);
-    }
+#[test]
+#[should_panic]
+fn test_value_from_u8_invalid_panics() {
+    let _ = Value::from_u8(13u8);
 }
 
 #[test]
@@ -86,14 +88,16 @@ fn test_value_from_invalid_u8_panics() {
 fn test_suit_numeric_conversions() {
     for (idx, &suit) in Suit::suits().iter().enumerate() {
         let raw = idx as u8;
-        assert_eq!(Suit::from_u8(raw), Some(suit));
+        assert_eq!(Suit::from_u8(raw), suit);
         assert_eq!(Suit::from(raw), suit);
         assert_eq!(u8::from(suit), raw);
     }
+}
 
-    for invalid in [4u8, 5, 52, u8::MAX] {
-        assert_eq!(Suit::from_u8(invalid), None);
-    }
+#[test]
+#[should_panic]
+fn test_suit_from_u8_invalid_panics() {
+    let _ = Suit::from_u8(4u8);
 }
 
 #[test]
@@ -272,28 +276,41 @@ fn test_card_formatting_and_roundtrip() {
 #[cfg(feature = "serde")]
 #[test]
 fn test_card_value_suit_serde() {
-    let val = Value::Ace;
-    let val_json = serde_json::to_string(&val).unwrap();
-    assert_eq!(val_json, "\"Ace\"");
-    assert_eq!(serde_json::from_str::<Value>(&val_json).unwrap(), val);
+    for val in Value::values() {
+        let val_json = serde_json::to_string(&val).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&val_json).unwrap(), val);
+    }
+    assert_eq!(serde_json::to_string(&Value::Ace).unwrap(), "\"Ace\"");
 
-    let suit = Suit::Heart;
-    let suit_json = serde_json::to_string(&suit).unwrap();
-    assert_eq!(suit_json, "\"Heart\"");
-    assert_eq!(serde_json::from_str::<Suit>(&suit_json).unwrap(), suit);
+    for suit in Suit::suits() {
+        let suit_json = serde_json::to_string(&suit).unwrap();
+        assert_eq!(serde_json::from_str::<Suit>(&suit_json).unwrap(), suit);
+    }
+    assert_eq!(serde_json::to_string(&Suit::Heart).unwrap(), "\"Heart\"");
 
-    let card = Card::new(Value::Ace, Suit::Spade);
-    let card_json = serde_json::to_string(&card).unwrap();
-    assert_eq!(card_json, "\"As\"");
-    assert_eq!(serde_json::from_str::<Card>(&card_json).unwrap(), card);
+    for val in Value::values() {
+        for suit in Suit::suits() {
+            let card = Card::new(val, suit);
+            let card_json = serde_json::to_string(&card).unwrap();
+            assert_eq!(card_json, format!("\"{card}\""));
+            assert_eq!(serde_json::from_str::<Card>(&card_json).unwrap(), card);
+        }
+    }
+
+    assert!(serde_json::from_str::<Card>("\"Invalid\"").is_err());
+    assert!(serde_json::from_str::<Card>("\"Xs\"").is_err());
+    assert!(serde_json::from_str::<Card>("\"Ax\"").is_err());
 }
 
 #[cfg(feature = "arbitrary")]
 #[test]
 fn test_value_arbitrary() {
     use arbitrary::{Arbitrary, Unstructured};
-    let data = [0u8, 1, 2, 12, 255];
-    let mut unstructured = Unstructured::new(&data);
-    let val = Value::arbitrary(&mut unstructured).unwrap();
-    assert!(Value::values().contains(&val));
+
+    for byte in 0..=u8::MAX {
+        let data = [byte];
+        let mut unstructured = Unstructured::new(&data);
+        let val = Value::arbitrary(&mut unstructured).unwrap();
+        assert!(Value::values().contains(&val));
+    }
 }

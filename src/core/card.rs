@@ -37,14 +37,9 @@ impl Suit {
     }
 
     #[must_use]
-    pub const fn from_u8(s: u8) -> Option<Self> {
-        match s {
-            0 => Some(Self::Spade),
-            1 => Some(Self::Club),
-            2 => Some(Self::Heart),
-            3 => Some(Self::Diamond),
-            _ => None,
-        }
+    pub const fn from_u8(s: u8) -> Self {
+        assert!((s as usize) < SUITS.len(), "Invalid suit value");
+        SUITS[s as usize]
     }
 
     #[must_use]
@@ -71,7 +66,7 @@ impl Suit {
 
 impl From<u8> for Suit {
     fn from(s: u8) -> Self {
-        Self::from_u8(s).expect("Invalid suit value")
+        Self::from_u8(s)
     }
 }
 
@@ -122,23 +117,9 @@ impl Value {
     }
 
     #[must_use]
-    pub const fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Two),
-            1 => Some(Self::Three),
-            2 => Some(Self::Four),
-            3 => Some(Self::Five),
-            4 => Some(Self::Six),
-            5 => Some(Self::Seven),
-            6 => Some(Self::Eight),
-            7 => Some(Self::Nine),
-            8 => Some(Self::Ten),
-            9 => Some(Self::Jack),
-            10 => Some(Self::Queen),
-            11 => Some(Self::King),
-            12 => Some(Self::Ace),
-            _ => None,
-        }
+    pub const fn from_u8(v: u8) -> Self {
+        assert!((v as usize) < VALUES.len(), "Invalid card value");
+        VALUES[v as usize]
     }
 
     #[must_use]
@@ -188,7 +169,7 @@ impl Value {
 
 impl From<u8> for Value {
     fn from(v: u8) -> Self {
-        Self::from_u8(v).expect("Invalid card value")
+        Self::from_u8(v)
     }
 }
 
@@ -238,8 +219,8 @@ impl From<u8> for Card {
         let num_suits = Suit::suits().len() as u8;
         assert!(index < num_values * num_suits, "Invalid card index");
 
-        let suit = Suit::from(index / num_values);
-        let value = Value::from(index % num_values);
+        let suit = Suit::from_u8(index / num_values);
+        let value = Value::from_u8(index % num_values);
         Self::new(value, suit)
     }
 }
@@ -281,7 +262,7 @@ impl serde::Serialize for Card {
     where
         S: serde::Serializer,
     {
-        serializer.serialize_str(&self.to_string())
+        serializer.collect_str(self)
     }
 }
 

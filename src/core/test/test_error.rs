@@ -1,44 +1,45 @@
+use std::collections::HashSet;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+
 use super::super::{Card, RSPokerError, Suit, Value};
+
+fn hash_of<T: Hash>(value: &T) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    value.hash(&mut hasher);
+    hasher.finish()
+}
 
 #[test]
 fn test_error_display_and_traits() {
     let card = Card::new(Value::Ace, Suit::Spade);
     let cases = [
-        (
-            RSPokerError::UnexpectedValueChar,
-            "Unexpected value character",
-        ),
-        (
-            RSPokerError::UnexpectedSuitChar,
-            "Unexpected suit character",
-        ),
+        (RSPokerError::UnexpectedValueChar, "Unable to parse value"),
+        (RSPokerError::UnexpectedSuitChar, "Unable to parse suit"),
         (
             RSPokerError::TooFewChars,
-            "Too few characters to parse card",
+            "Error parsing characters. Not enough chars",
         ),
         (
             RSPokerError::HoldemHandSize,
-            "Holdem hands must have two cards",
+            "Holdem hands should never have more than 7 cards in them.",
         ),
         (
             RSPokerError::DuplicateCardInHand(card),
-            "Duplicate card in hand: As",
+            "Card already added to hand As",
         ),
         (
             RSPokerError::UnparsedCharsRemaining,
-            "Unparsed characters remaining",
+            "Extra unparsed characters remaining",
         ),
-        (
-            RSPokerError::OffSuitWithMatchingSuit,
-            "Offsuit modifier with matching suit",
-        ),
-        (
-            RSPokerError::SuitedWithNoMatchingSuit,
-            "Suited modifier with no matching suit",
-        ),
+        (RSPokerError::OffSuitWithMatchingSuit, "Hand is not suited"),
+        (RSPokerError::SuitedWithNoMatchingSuit, "Hand is suited"),
         (RSPokerError::InvalidPlusModifier, "Invalid plus modifier"),
-        (RSPokerError::InvalidGap, "Invalid gap"),
-        (RSPokerError::InvalidSuitedPairs, "Invalid suited pairs"),
+        (
+            RSPokerError::InvalidGap,
+            "The gap between cards must be at least one",
+        ),
+        (RSPokerError::InvalidSuitedPairs, "Pairs can't be suited."),
         (
             RSPokerError::InvalidPreflopNotation("AKz".to_string()),
             "Invalid preflop notation: AKz",
@@ -53,10 +54,16 @@ fn test_error_display_and_traits() {
         ),
     ];
 
+    let mut set = HashSet::new();
     for (err, expected_msg) in cases {
         assert_eq!(err.to_string(), expected_msg);
-        assert_eq!(err.clone(), err);
+        let cloned = err.clone();
+        assert_eq!(cloned, err);
+        assert_eq!(hash_of(&cloned), hash_of(&err));
+        assert!(set.insert(err.clone()));
         let std_err: &dyn std::error::Error = &err;
         assert!(std_err.source().is_none());
     }
+
+    assert_eq!(set.len(), 14);
 }

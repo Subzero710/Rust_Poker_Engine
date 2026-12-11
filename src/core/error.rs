@@ -2,29 +2,29 @@ use thiserror::Error;
 
 use super::Card;
 
-#[derive(Debug, Error, Clone, PartialEq, Eq)]
+#[derive(Error, Debug, Clone, PartialEq, Eq, Hash)]
 pub enum RSPokerError {
-    #[error("Unexpected value character")]
+    #[error("Unable to parse value")]
     UnexpectedValueChar,
-    #[error("Unexpected suit character")]
+    #[error("Unable to parse suit")]
     UnexpectedSuitChar,
-    #[error("Too few characters to parse card")]
+    #[error("Error parsing characters. Not enough chars")]
     TooFewChars,
-    #[error("Holdem hands must have two cards")]
+    #[error("Holdem hands should never have more than 7 cards in them.")]
     HoldemHandSize,
-    #[error("Duplicate card in hand: {0}")]
+    #[error("Card already added to hand {0}")]
     DuplicateCardInHand(Card),
-    #[error("Unparsed characters remaining")]
+    #[error("Extra unparsed characters remaining")]
     UnparsedCharsRemaining,
-    #[error("Offsuit modifier with matching suit")]
+    #[error("Hand is not suited")]
     OffSuitWithMatchingSuit,
-    #[error("Suited modifier with no matching suit")]
+    #[error("Hand is suited")]
     SuitedWithNoMatchingSuit,
     #[error("Invalid plus modifier")]
     InvalidPlusModifier,
-    #[error("Invalid gap")]
+    #[error("The gap between cards must be at least one")]
     InvalidGap,
-    #[error("Invalid suited pairs")]
+    #[error("Pairs can't be suited.")]
     InvalidSuitedPairs,
     #[error("Invalid preflop notation: {0}")]
     InvalidPreflopNotation(String),
