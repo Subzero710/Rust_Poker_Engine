@@ -1,9 +1,15 @@
+use std::collections::HashSet;
+
+use rand::SeedableRng;
+use rand::rngs::StdRng;
+
 use crate::core::{Card, CardBitSet, Deck};
 
 #[test]
 fn test_new_empty() {
     let deck = Deck::new();
     assert_eq!(deck.len(), 0);
+    assert_eq!(deck.count(), 0);
     assert!(deck.is_empty());
 }
 
@@ -11,6 +17,7 @@ fn test_new_empty() {
 fn test_default_contains_52_cards() {
     let deck = Deck::default();
     assert_eq!(deck.len(), 52);
+    assert_eq!(deck.count(), 52);
     assert!(!deck.is_empty());
 }
 
@@ -38,6 +45,7 @@ fn test_insert_absent_card() {
     assert!(deck.insert(card));
     assert!(deck.contains(&card));
     assert_eq!(deck.len(), 1);
+    assert_eq!(deck.count(), 1);
 }
 
 #[test]
@@ -206,4 +214,31 @@ fn test_deck_equality() {
 
     deck2.remove(&card1);
     assert_ne!(deck1, deck2);
+}
+
+#[test]
+fn test_random_deal_until_exhaustion() {
+    let mut rng = StdRng::seed_from_u64(12345);
+    let mut deck = Deck::default();
+    let mut dealt = HashSet::new();
+
+    for expected_remaining in (0..52).rev() {
+        let card = deck.deal(&mut rng).expect("deck should still have cards");
+        assert!(dealt.insert(card), "duplicate card dealt: {card}");
+        assert_eq!(deck.count(), expected_remaining);
+        assert_eq!(deck.len(), expected_remaining);
+        assert!(!deck.contains(&card));
+    }
+
+    assert!(deck.is_empty());
+    assert_eq!(deck.deal(&mut rng), None);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_deck_serde() {
+    let deck = Deck::default();
+    let json = serde_json::to_string(&deck).unwrap();
+    let deserialized: Deck = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized, deck);
 }

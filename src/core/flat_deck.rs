@@ -1,9 +1,13 @@
 use std::ops::{Index, Range, RangeFrom, RangeFull, RangeTo};
 
-use super::{Card, Deck};
+use rand::Rng;
+use rand::seq::SliceRandom;
+
+use super::{Card, CardBitSet, Deck};
 
 /// An ordered sequence of playing cards supporting direct indexing and sequential dealing.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FlatDeck(Vec<Card>);
 
 impl FlatDeck {
@@ -28,6 +32,27 @@ impl FlatDeck {
     pub fn deal(&mut self) -> Option<Card> {
         self.0.pop()
     }
+
+    /// Returns `n` randomly selected cards without replacement of vector positions.
+    #[must_use]
+    pub fn sample(&self, n: usize) -> Vec<Card> {
+        let mut rng = rand::thread_rng();
+        self.0.choose_multiple(&mut rng, n).copied().collect()
+    }
+
+    /// Randomly reorders the cards in place using `rng`.
+    pub fn shuffle<R: Rng>(&mut self, rng: &mut R) {
+        self.0.shuffle(rng);
+    }
+}
+
+impl Default for FlatDeck {
+    fn default() -> Self {
+        let mut deck = Self(CardBitSet::default().into_iter().collect());
+        let mut rng = rand::thread_rng();
+        deck.shuffle(&mut rng);
+        deck
+    }
 }
 
 impl From<Vec<Card>> for FlatDeck {
@@ -38,7 +63,9 @@ impl From<Vec<Card>> for FlatDeck {
 
 impl From<Deck> for FlatDeck {
     fn from(deck: Deck) -> Self {
-        Self(deck.into_iter().collect())
+        let mut cards: Vec<Card> = deck.into_iter().collect();
+        cards.sort();
+        Self(cards)
     }
 }
 
