@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 
-use crate::core::{Card, CardBitSet, Hand, Suit, Value};
+use crate::core::{Card, CardBitSet, Hand, RSPokerError, Suit, Value};
 
 fn ace_of_spades() -> Card {
     Card::new(Value::Ace, Suit::Spade)
@@ -323,4 +323,48 @@ fn test_inequality_for_different_cards_with_same_count() {
     assert_eq!(hand1.count(), hand3.count());
     assert_ne!(hand1, hand2);
     assert_ne!(hand1, hand3);
+}
+
+#[test]
+fn test_hand_new_from_str() {
+    let empty = Hand::new_from_str("").unwrap();
+    assert!(empty.is_empty());
+
+    let hand = Hand::new_from_str("AsKh2c").unwrap();
+    assert_eq!(hand.count(), 3);
+    assert!(hand.contains(&ace_of_spades()));
+    assert!(hand.contains(&king_of_hearts()));
+    assert!(hand.contains(&two_of_clubs()));
+
+    let case_insensitive = Hand::new_from_str("askH2C").unwrap();
+    assert_eq!(hand, case_insensitive);
+
+    // Supports arbitrary valid hand sizes without Hold'em restriction
+    let seven = Hand::new_from_str("AsKsQsJsTs9s8s").unwrap();
+    assert_eq!(seven.count(), 7);
+
+    // Invalid inputs
+    assert_eq!(
+        Hand::new_from_str("Xs"),
+        Err(RSPokerError::UnexpectedValueChar)
+    );
+    assert_eq!(
+        Hand::new_from_str("Ax"),
+        Err(RSPokerError::UnexpectedSuitChar)
+    );
+    assert_eq!(Hand::new_from_str("A"), Err(RSPokerError::TooFewChars));
+    assert_eq!(Hand::new_from_str("AsK"), Err(RSPokerError::TooFewChars));
+    assert_eq!(
+        Hand::new_from_str("AsAs"),
+        Err(RSPokerError::DuplicateCardInHand(ace_of_spades()))
+    );
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn test_hand_serde() {
+    let hand = Hand::new_from_str("AsKh").unwrap();
+    let json = serde_json::to_string(&hand).unwrap();
+    let deserialized: Hand = serde_json::from_str(&json).unwrap();
+    assert_eq!(deserialized, hand);
 }

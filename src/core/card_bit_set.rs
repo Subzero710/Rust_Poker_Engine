@@ -1,49 +1,29 @@
+use std::fmt;
 use std::ops::{BitAnd, BitAndAssign, BitOr, BitOrAssign, BitXor, BitXorAssign, Not};
 
-use super::{Card, Suit, Value};
+use rand::Rng;
 
-pub(crate) const SUITS: [Suit; 4] = [Suit::Spade, Suit::Club, Suit::Heart, Suit::Diamond];
+use super::{Card, FlatDeck, Suit, Value};
 
-pub(crate) const VALUES: [Value; 13] = [
-    Value::Two,
-    Value::Three,
-    Value::Four,
-    Value::Five,
-    Value::Six,
-    Value::Seven,
-    Value::Eight,
-    Value::Nine,
-    Value::Ten,
-    Value::Jack,
-    Value::Queen,
-    Value::King,
-    Value::Ace,
-];
-
-pub(crate) const NUM_SUITS: usize = SUITS.len();
-pub(crate) const NUM_VALUES: usize = VALUES.len();
+pub(crate) const NUM_SUITS: usize = Suit::suits().len();
+pub(crate) const NUM_VALUES: usize = Value::values().len();
 pub(crate) const TOTAL_CARDS: usize = NUM_SUITS * NUM_VALUES;
 pub(crate) const CARD_MASK: u64 = (1u64 << TOTAL_CARDS) - 1;
 
-fn card_to_bit_index(card: Card) -> u8 {
-    let suit_idx = SUITS
-        .iter()
-        .position(|&s| s == card.suit)
-        .expect("invalid suit") as u8;
-    let val_idx = VALUES
-        .iter()
-        .position(|&v| v == card.value)
-        .expect("invalid value") as u8;
-    suit_idx * (NUM_VALUES as u8) + val_idx
+pub(crate) const fn pdep(mut source: u64, mut mask: u64) -> u64 {
+    let mut result = 0u64;
+    while mask != 0 {
+        let lowest = mask.isolate_lowest_one();
+        if (source & 1) != 0 {
+            result |= lowest;
+        }
+        source >>= 1;
+        mask ^= lowest;
+    }
+    result
 }
 
-fn bit_index_to_card(index: u8) -> Card {
-    let suit = SUITS[(index as usize) / NUM_VALUES];
-    let value = VALUES[(index as usize) % NUM_VALUES];
-    Card::new(value, suit)
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CardBitSet {
     bits: u64,
 }
@@ -54,19 +34,31 @@ impl CardBitSet {
         Self { bits: 0 }
     }
 
+    #[must_use]
+    pub(crate) const fn from_u64(bits: u64) -> Self {
+        Self {
+            bits: bits & CARD_MASK,
+        }
+    }
+
+    #[must_use]
+    pub(crate) const fn to_u64(self) -> u64 {
+        self.bits
+    }
+
     pub fn insert(&mut self, card: Card) {
-        let bit = card_to_bit_index(card);
+        let bit = u8::from(card);
         self.bits |= 1u64 << bit;
     }
 
     pub fn remove(&mut self, card: Card) {
-        let bit = card_to_bit_index(card);
+        let bit = u8::from(card);
         self.bits &= !(1u64 << bit);
     }
 
     #[must_use]
     pub fn contains(&self, card: Card) -> bool {
-        let bit = card_to_bit_index(card);
+        let bit = u8::from(card);
         (self.bits & (1u64 << bit)) != 0
     }
 
@@ -83,11 +75,29 @@ impl CardBitSet {
     pub fn clear(&mut self) {
         self.bits = 0;
     }
+
+    pub fn sample_one<R: Rng>(&self, rng: &mut R) -> Option<Card> {
+        let count = self.bits.count_ones();
+        if count == 0 {
+            None
+        } else {
+            let idx = rng.gen_range(0..count);
+            let selected_bit = pdep(1u64 << idx, self.bits);
+            let card_idx = selected_bit.trailing_zeros() as u8;
+            Some(Card::from(card_idx))
+        }
+    }
 }
 
 impl Default for CardBitSet {
     fn default() -> Self {
         Self { bits: CARD_MASK }
+    }
+}
+
+impl fmt::Debug for CardBitSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_set().entries(*self).finish()
     }
 }
 
@@ -105,7 +115,7 @@ impl Iterator for CardBitSetIter {
         } else {
             let bit_idx = self.bits.trailing_zeros() as u8;
             self.bits &= self.bits - 1;
-            Some(bit_index_to_card(bit_idx))
+            Some(Card::from(bit_idx))
         }
     }
 }
@@ -145,6 +155,21 @@ impl BitOrAssign for CardBitSet {
     }
 }
 
+impl BitOr<Card> for CardBitSet {
+    type Output = Self;
+
+    fn bitor(mut self, rhs: Card) -> Self::Output {
+        self.insert(rhs);
+        self
+    }
+}
+
+impl BitOrAssign<Card> for CardBitSet {
+    fn bitor_assign(&mut self, rhs: Card) {
+        self.insert(rhs);
+    }
+}
+
 impl BitAnd for CardBitSet {
     type Output = Self;
 
@@ -177,6 +202,24 @@ impl BitXorAssign for CardBitSet {
     }
 }
 
+impl BitXor<Card> for CardBitSet {
+    type Output = Self;
+
+    fn bitxor(self, rhs: Card) -> Self::Output {
+        let bit = 1u64 << u8::from(rhs);
+        Self {
+            bits: self.bits ^ bit,
+        }
+    }
+}
+
+impl BitXorAssign<Card> for CardBitSet {
+    fn bitxor_assign(&mut self, rhs: Card) {
+        let bit = 1u64 << u8::from(rhs);
+        self.bits ^= bit;
+    }
+}
+
 impl Not for CardBitSet {
     type Output = Self;
 
@@ -184,5 +227,44 @@ impl Not for CardBitSet {
         Self {
             bits: (!self.bits) & CARD_MASK,
         }
+    }
+}
+
+impl From<FlatDeck> for CardBitSet {
+    fn from(deck: FlatDeck) -> Self {
+        deck[..].iter().copied().collect()
+    }
+}
+
+impl From<&FlatDeck> for CardBitSet {
+    fn from(deck: &FlatDeck) -> Self {
+        deck[..].iter().copied().collect()
+    }
+}
+
+impl From<CardBitSet> for FlatDeck {
+    fn from(bitset: CardBitSet) -> Self {
+        Self::from(bitset.into_iter().collect::<Vec<Card>>())
+    }
+}
+
+#[cfg(feature = "serde")]
+impl serde::Serialize for CardBitSet {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        serializer.collect_seq(*self)
+    }
+}
+
+#[cfg(feature = "serde")]
+impl<'de> serde::Deserialize<'de> for CardBitSet {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let cards = Vec::<Card>::deserialize(deserializer)?;
+        Ok(cards.into_iter().collect())
     }
 }

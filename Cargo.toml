@@ -6,3 +6,13 @@ license = "MIT"
 description = "A poker engine library written in Rust."
 
 [dependencies]
+arbitrary = { version = "1", features = ["derive"], optional = true }
+rand = "0.8"
+serde = { version = "1.0", features = ["derive"], optional = true }
+serde_json = { version = "1.0", optional = true }
+thiserror = "2.0"
+
+[features]
+default = []
+arbitrary = ["dep:arbitrary"]
+serde = ["dep:serde", "dep:serde_json"]

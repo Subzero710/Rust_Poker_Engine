@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use crate::core::{Card, CardBitSet, CardIter, Suit, Value};
+use crate::core::{Card, CardBitSet, CardIter, FlatDeck, Suit, Value};
 
 fn combinations_count(n: usize, k: usize) -> usize {
     if k > n {
@@ -229,4 +229,14 @@ fn test_modifying_yielded_set_does_not_affect_others_or_input() {
 
     assert_eq!(input, original_input);
     assert_eq!(all_valid.len(), combinations_count(input_cards.len(), 2));
+}
+
+#[test]
+fn test_flat_deck_into_iterator_five_card_combos() {
+    let full_flat = FlatDeck::from(CardBitSet::default());
+    assert_eq!((&full_flat).into_iter().count(), combinations_count(52, 5));
+
+    let small_flat = FlatDeck::from(sample_cards(6));
+    let combos: HashSet<CardBitSet> = (&small_flat).into_iter().collect();
+    assert_eq!(combos.len(), combinations_count(6, 5));
 }
