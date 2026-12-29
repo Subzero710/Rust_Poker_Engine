@@ -6,6 +6,7 @@ mod error;
 mod flat_deck;
 mod flat_hand;
 mod hand;
+mod player_bit_set;
 
 #[cfg(test)]
 mod test;
@@ -21,3 +22,5 @@ pub use error::RSPokerError;
 pub use flat_deck::FlatDeck;
 pub use flat_hand::FlatHand;
 pub use hand::Hand;
+pub use player_bit_set::ActivePlayerBitSetIter;
+pub use player_bit_set::PlayerBitSet;
