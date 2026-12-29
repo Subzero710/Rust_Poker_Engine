@@ -1,4 +1,5 @@
 use std::fmt;
+use std::str::FromStr;
 
 use super::error::RSPokerError;
 
@@ -225,10 +226,10 @@ impl From<u8> for Card {
     }
 }
 
-impl TryFrom<&str> for Card {
-    type Error = RSPokerError;
+impl FromStr for Card {
+    type Err = RSPokerError;
 
-    fn try_from(s: &str) -> Result<Self, Self::Error> {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         let mut chars = s.chars();
         let v_char = chars.next().ok_or(RSPokerError::TooFewChars)?;
         let s_char = chars.next().ok_or(RSPokerError::TooFewChars)?;
@@ -241,6 +242,14 @@ impl TryFrom<&str> for Card {
         }
 
         Ok(Self::new(value, suit))
+    }
+}
+
+impl TryFrom<&str> for Card {
+    type Error = RSPokerError;
+
+    fn try_from(s: &str) -> Result<Self, Self::Error> {
+        Self::from_str(s)
     }
 }
 
