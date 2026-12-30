@@ -6,3 +6,4 @@ mod test_error;
 mod test_flat_deck;
 mod test_flat_hand;
 mod test_hand;
+mod test_rank;
