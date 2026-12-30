@@ -7,6 +7,7 @@ mod eval;
 mod flat_deck;
 mod flat_hand;
 mod hand;
+mod player_bit_set;
 mod rank;
 
 #[cfg(test)]
@@ -23,6 +24,8 @@ pub use error::RSPokerError;
 pub use flat_deck::FlatDeck;
 pub use flat_hand::FlatHand;
 pub use hand::Hand;
+pub use player_bit_set::ActivePlayerBitSetIter;
+pub use player_bit_set::PlayerBitSet;
 pub use rank::CoreRank;
 pub use rank::Rank;
 pub use rank::Rankable;

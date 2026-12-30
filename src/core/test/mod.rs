@@ -6,4 +6,5 @@ mod test_error;
 mod test_flat_deck;
 mod test_flat_hand;
 mod test_hand;
+mod test_player_bit_set;
 mod test_rank;
